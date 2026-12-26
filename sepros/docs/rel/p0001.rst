@@ -1,0 +1,17 @@
+Sepros p0001 Release Document
+=============================
+
+This version is the **first** version of Sepros.
+
+Basic Information
+-----------------
+
+- **Numeric Identifier** -- 1
+- **Version Type** -- Pre-release
+- **Version Hash** -- ec51526
+
+Changes
+-------
+
+We have achieved the effect of infinite loop waiting
+after powering on in this version.
