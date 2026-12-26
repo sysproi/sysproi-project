@@ -1,0 +1,76 @@
+DIR_SRC ?= src
+DIR_LNK ?= lnk
+DIR_OUT ?= out
+DIR_BIN ?= bin
+DIR_ELF ?= elf
+DIR_DSK ?= dsk
+DIR_NOVNC ?= $(HOME)/.config/novnc
+DIRS_AUTOGEN ?= $(DIR_OUT) $(DIR_BIN) $(DIR_ELF) $(DIR_DSK)
+
+FBOOT ?= boot
+DBOOT ?= sepros-boot
+DISK_BOOT ?= $(DIR_DSK)/$(DBOOT).img
+
+AS = clang --target=x86_64-linux-gnu
+SYS_ASFLAGS = -Wall -Wextra -Wpedantic
+USR_ASFLAGS ?=
+NOV_ASFLAGS = -ffreestanding -nostdinc -c
+ASFLAGS = $(SYS_ASFLAGS) $(USR_ASFLAGS) $(NOV_ASFLAGS)
+
+LD = ld.lld
+SYS_LDFLAGS =
+USR_LDFLAGS ?=
+NOV_LDFLAGS =
+LDFLAGS = $(SYS_LDFLAGS) $(USR_LDFLAGS) $(NOV_LDFLAGS)
+
+OBJCP = llvm-objcopy
+SYS_OBJCPFLAGS =
+USR_OBJCPFLAGS ?=
+NOV_OBJCPFLAGS = -O binary
+OBJCPFLAGS = $(SYS_OBJCPFLAGS) $(USR_OBJCPFLAGS) $(NOV_OBJCPFLAGS)
+
+define COMPILE ?=
+	$(AS) $(ASFLAGS) -o $(DIR_OUT)/$(1).o $(DIR_SRC)/$(1).S
+	$(LD) $(LDFLAGS) -T $(DIR_LNK)/$(1).ld -o $(DIR_ELF)/$(1).elf $(DIR_OUT)/$(1).o
+	$(OBJCP) -O binary $(DIR_ELF)/$(1).elf $(DIR_BIN)/$(1).bin
+endef
+
+all: ddwrite
+
+clean:
+	rm -rf $(DIRS_AUTOGEN)
+
+mkgen: clean
+	mkdir -p $(DIRS_AUTOGEN)
+
+reset: mkgen
+
+
+exist-check:
+	[ -f $(DIR_SRC)/$(FBOOT).S ]  &&:|| { echo "$@: undefined"; exit 1; }
+	[ -f $(DIR_LNK)/$(FBOOT).ld ] &&:|| { echo "$@: undefined"; exit 1; }
+
+check: exist-check
+
+
+compile: reset check
+	$(call COMPILE,$(FBOOT))
+
+ddwrite: compile
+	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2880
+	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1
+
+
+run: ddwrite
+	qemu-system-x86_64 \
+		-drive file=$(DISK_BOOT),format=raw,if=ide \
+		-m 256M \
+		-display vnc=:1 \
+		-serial tcp::4444,server,nowait \
+		-monitor stdio
+
+novnc:
+	websockify --web=$(DIR_NOVNC) 6080 \
+		localhost:5901
+
+.PHONY: clean mkgen reset exist-check check compile ddwrite run
