@@ -4,10 +4,12 @@ _start:
 	xor ax, ax
 	mov ds, ax
 	mov es, ax
-	mov fs, ax
 	mov ss, ax
 	mov sp, 0x7c00
-	mov ax, 0xb800
+
+	mov ax, 0xffff ; for A20 Test
+	mov fs, ax
+	mov ax, 0xb800 ; for VGA
 	mov gs, ax
 
 	;mov byte [gs:0], 'H'
@@ -78,6 +80,9 @@ _start:
 	mov bl, 'K'
 	call serialOutput
 
+	call openA20
+	call .cftest
+	
 	cli
 	hlt
 	jmp $
@@ -86,6 +91,20 @@ _start:
 	cli
 	hlt
 	jmp $
+
+.cftest:
+	mov dx, CTOOL_SERIAL_DEBUG
+	jc .cftest__fail
+
+	.cftest__success:
+		mov bl, '.'
+		call serialOutput
+		ret
+
+	.cftest__fail:
+		mov bl, 'F'
+		call serialOutput
+		jmp .error
 
 serialOutput:
 	.waitTransmitEmpty:
@@ -97,3 +116,25 @@ serialOutput:
 	mov al, bl
 	out dx, al
 	ret
+
+openA20:
+	in al, 0x92
+	or al, 2
+	out 0x92, al
+
+	nop
+	nop
+
+	.mebibyteNonLoopbackTest:
+		mov byte [0x500], 0xea
+		mov byte [fs:0x510], 0xae
+		cmp byte [0x500], 0xae
+		jnz .success
+		
+		.failure:
+			stc ; Fail
+			ret
+
+	.success:
+		clc
+		ret
