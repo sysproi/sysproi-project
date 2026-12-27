@@ -8,6 +8,7 @@ DIR_NOVNC ?= $(HOME)/.config/novnc
 DIRS_AUTOGEN ?= $(DIR_OUT) $(DIR_BIN) $(DIR_ELF) $(DIR_DSK)
 
 FBOOT ?= boot
+FHEAD ?= head
 DBOOT ?= sepros-boot
 DISK_BOOT ?= $(DIR_DSK)/$(DBOOT).img
 
@@ -35,6 +36,11 @@ define COMPILE ?=
 	$(OBJCP) -O binary $(DIR_ELF)/$(1).elf $(DIR_BIN)/$(1).bin
 endef
 
+define CHECK ?=
+	@echo -n "checking $(1) existed... "
+	@[ -f $(1) ] && { echo "yes"; } || { echo "no"; exit 1; }
+endef
+
 all: ddwrite
 
 clean:
@@ -47,18 +53,22 @@ reset: mkgen
 
 
 exist-check:
-	[ -f $(DIR_SRC)/$(FBOOT).S ]  &&:|| { echo "$@: undefined"; exit 1; }
-	[ -f $(DIR_LNK)/$(FBOOT).ld ] &&:|| { echo "$@: undefined"; exit 1; }
+	$(call CHECK,$(DIR_SRC)/$(FBOOT).S)
+	$(call CHECK,$(DIR_LNK)/$(FBOOT).ld)
+	$(call CHECK,$(DIR_SRC)/$(FHEAD).S)
+	$(call CHECK,$(DIR_LNK)/$(FHEAD).ld)
 
 check: exist-check
 
 
 compile: reset check
 	$(call COMPILE,$(FBOOT))
+	$(call COMPILE,$(FHEAD))
 
 ddwrite: compile
 	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2880
-	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1
+	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1 seek=0
+	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=1 seek=1
 
 
 run: ddwrite
