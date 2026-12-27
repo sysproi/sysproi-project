@@ -1,0 +1,17 @@
+Sepros p0003 Release Document
+=============================
+
+This version is the **third** version of Sepros.
+
+Basic Information
+-----------------
+
+- **Numeric Identifier** -- 3
+- **Version Type** -- Pre-release
+- **Version Hash** -- 914d32d
+
+Changes
+-------
+
+We transferred all assembly files from GAS to NASM,
+because GAS is too f\*\*cking ugly.
