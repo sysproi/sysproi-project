@@ -1,0 +1,19 @@
+Sepros p0004 Release Document
+=============================
+
+This version is the **fourth** version of Sepros.
+
+Basic Information
+-----------------
+
+- **Numeric Identifier** -- 4
+- **Version Type** -- Pre-release
+- **Version Hash** -- 3586445
+- **Version Name** -- 0.1
+
+Changes
+-------
+
+We have support serial port (The COM1) for debugging purposes.
+
+We have also supported configuration files.
