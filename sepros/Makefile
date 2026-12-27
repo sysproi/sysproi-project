@@ -12,10 +12,10 @@ FHEAD ?= head
 DBOOT ?= sepros-boot
 DISK_BOOT ?= $(DIR_DSK)/$(DBOOT).img
 
-AS = clang --target=x86_64-linux-gnu
-SYS_ASFLAGS = -Wall -Wextra -Wpedantic
+AS = nasm
+SYS_ASFLAGS = -w+all
 USR_ASFLAGS ?=
-NOV_ASFLAGS = -ffreestanding -nostdinc -c
+NOV_ASFLAGS = -f elf64
 ASFLAGS = $(SYS_ASFLAGS) $(USR_ASFLAGS) $(NOV_ASFLAGS)
 
 LD = ld.lld
@@ -31,7 +31,7 @@ NOV_OBJCPFLAGS = -O binary
 OBJCPFLAGS = $(SYS_OBJCPFLAGS) $(USR_OBJCPFLAGS) $(NOV_OBJCPFLAGS)
 
 define COMPILE ?=
-	$(AS) $(ASFLAGS) -o $(DIR_OUT)/$(1).o $(DIR_SRC)/$(1).S
+	$(AS) $(ASFLAGS) -o $(DIR_OUT)/$(1).o $(DIR_SRC)/$(1).asm
 	$(LD) $(LDFLAGS) -T $(DIR_LNK)/$(1).ld -o $(DIR_ELF)/$(1).elf $(DIR_OUT)/$(1).o
 	$(OBJCP) -O binary $(DIR_ELF)/$(1).elf $(DIR_BIN)/$(1).bin
 endef
@@ -53,9 +53,9 @@ reset: mkgen
 
 
 exist-check:
-	$(call CHECK,$(DIR_SRC)/$(FBOOT).S)
+	$(call CHECK,$(DIR_SRC)/$(FBOOT).asm)
 	$(call CHECK,$(DIR_LNK)/$(FBOOT).ld)
-	$(call CHECK,$(DIR_SRC)/$(FHEAD).S)
+	$(call CHECK,$(DIR_SRC)/$(FHEAD).asm)
 	$(call CHECK,$(DIR_LNK)/$(FHEAD).ld)
 
 check: exist-check
