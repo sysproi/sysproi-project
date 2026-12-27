@@ -1,0 +1,7 @@
+# tool
+
+# tool.serial
+
+[tool.serial]
+
+debug = 0x3F8

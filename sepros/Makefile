@@ -1,3 +1,7 @@
+FCONF ?= config.toml
+
+CTOOL_SERIAL_DEBUG := $(shell tomlq '.tool.serial.debug' $(FCONF))
+
 DIR_SRC ?= src
 DIR_LNK ?= lnk
 DIR_OUT ?= out
@@ -15,7 +19,8 @@ DISK_BOOT ?= $(DIR_DSK)/$(DBOOT).img
 AS = nasm
 SYS_ASFLAGS = -w+all
 USR_ASFLAGS ?=
-NOV_ASFLAGS = -f elf64
+NOV_ASFLAGS = -f elf64 \
+	-DCTOOL_SERIAL_DEBUG=$(CTOOL_SERIAL_DEBUG)
 ASFLAGS = $(SYS_ASFLAGS) $(USR_ASFLAGS) $(NOV_ASFLAGS)
 
 LD = ld.lld
@@ -54,8 +59,9 @@ reset: mkgen
 
 exist-check:
 	$(call CHECK,$(DIR_SRC)/$(FBOOT).asm)
-	$(call CHECK,$(DIR_LNK)/$(FBOOT).ld)
 	$(call CHECK,$(DIR_SRC)/$(FHEAD).asm)
+	
+	$(call CHECK,$(DIR_LNK)/$(FBOOT).ld)
 	$(call CHECK,$(DIR_LNK)/$(FHEAD).ld)
 
 check: exist-check
