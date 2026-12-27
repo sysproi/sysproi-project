@@ -1,0 +1,18 @@
+Sepros p0006 Release Document
+=============================
+
+This version is the **sixth** version of Sepros.
+
+Basic Information
+-----------------
+
+- **Numeric Identifier** -- 6
+- **Version Type** -- Pre-release
+- **Version Hash** -- db1b107
+- **Version Name** -- v0.2
+
+Changes
+-------
+
+We have entered protected mode in this version and
+set the GDT for protected mode.
