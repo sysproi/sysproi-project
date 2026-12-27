@@ -2,3 +2,4 @@ sepros/bin/*
 sepros/elf/*
 sepros/out/*
 sepros/dsk/*
+sepros/log/*

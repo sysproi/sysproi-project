@@ -78,12 +78,14 @@ ddwrite: compile
 
 
 run: ddwrite
-	qemu-system-x86_64 \
+	qemu-system-x86_64 -S \
 		-drive file=$(DISK_BOOT),format=raw,if=ide \
 		-m 256M \
 		-display vnc=:1 \
 		-serial tcp::4444,server,nowait \
-		-monitor stdio
+		-monitor stdio \
+		-D log/qemu.log \
+		-d in_asm
 
 novnc:
 	websockify --web=$(DIR_NOVNC) 6080 \

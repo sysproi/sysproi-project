@@ -1,3 +1,5 @@
+; Code
+
 bits 16
 
 _start:
@@ -76,46 +78,50 @@ _start:
 		sub al, 0xae - 0xf
 		out dx, al
 
-	sub dx, 4
-	mov bl, 'K'
-	call serialOutput
+	;sub dx, 4
+	;mov bl, 'K'
+	;call serialOutput
 
 	call openA20
-	call .cftest
-	
-	cli
-	hlt
-	jmp $
+	call cftest
+
+	jmp goProtected
 
 .error:
 	cli
 	hlt
 	jmp $
 
-.cftest:
+%macro MKDBG 2
+%1:
 	mov dx, CTOOL_SERIAL_DEBUG
-	jc .cftest__fail
+	jc %%.cftest__fail
 
-	.cftest__success:
+	%%.cftest__success:
 		mov bl, '.'
-		call serialOutput
+		call %2
 		ret
 
-	.cftest__fail:
+	%%.cftest__fail:
 		mov bl, 'F'
-		call serialOutput
-		jmp .error
+		call %2
+		cli
+		hlt
+		jmp $
 
-serialOutput:
-	.waitTransmitEmpty:
+%2:
+	%%.waitTransmitEmpty:
 		add dx, 5
 		in al, dx
 		and al, 0x20
-		jz .waitTransmitEmpty
+		jz %%.waitTransmitEmpty
 	sub dx, 5
 	mov al, bl
 	out dx, al
 	ret
+%endmacro
+
+MKDBG cftest, serialOutput
 
 openA20:
 	in al, 0x92
@@ -138,3 +144,49 @@ openA20:
 	.success:
 		clc
 		ret
+
+goProtected:
+	cli
+
+	lgdt [gdt.ptr]
+
+	mov eax, cr0
+	or eax, 1
+	mov cr0, eax
+
+	jmp 8:.protected
+
+bits 32
+	.protected:
+		mov ax, 0x10
+		mov ds, ax
+		mov es, ax
+		mov fs, ax
+		mov gs, ax
+		mov ss, ax
+		mov esp, 0x7c00
+		jmp pstart
+
+pstart:
+	clc
+	call prot.cftest
+
+	cli
+	hlt
+	jmp $
+
+; Data
+gdt:
+	.null:
+		dq 0x0000000000000000
+	.protected:
+		dq 0x00CF9A000000FFFF ; ring0 code
+		dq 0x00CF92000000FFFF ; ring0 code
+	.end:
+	
+	.ptr:
+		dw .end - .null - 1
+		dd .null
+
+prot:
+	MKDBG .cftest, .serialOutput
