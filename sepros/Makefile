@@ -1,3 +1,5 @@
+# Makefile
+
 FCONF ?= config.toml
 
 CTOOL_SERIAL_DEBUG := $(shell tomlq '.tool.serial.debug' $(FCONF))
@@ -46,7 +48,14 @@ define CHECK ?=
 	@[ -f $(1) ] && { echo "yes"; } || { echo "no"; exit 1; }
 endef
 
+define FCHECK ?=
+	@echo -n "checking $(2) size (threshold: $(2))... "
+	@[ $$(stat -c%s "$(1)" | tr -d '\n') -gt $(2) ] \
+		&& { echo "no"; exit 2; } || { echo "yes"; }
+endef
+
 all: ddwrite
+
 
 clean:
 	rm -rf $(DIRS_AUTOGEN)
@@ -71,7 +80,15 @@ compile: reset check
 	$(call COMPILE,$(FBOOT))
 	$(call COMPILE,$(FHEAD))
 
-ddwrite: compile
+
+filesize-check:
+	$(call FCHECK,$(DIR_BIN)/$(FBOOT).bin,512)
+	$(call FCHECK,$(DIR_BIN)/$(FHEAD).bin,512)
+
+scheck: compile filesize-check
+
+
+ddwrite: scheck
 	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2880
 	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1 seek=0
 	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=1 seek=1
@@ -91,4 +108,13 @@ novnc:
 	websockify --web=$(DIR_NOVNC) 6080 \
 		localhost:5901
 
-.PHONY: clean mkgen reset exist-check check compile ddwrite run
+ncat:
+	ncat 127.0.0.1 4444
+
+.PHONY: all \
+	clean mkgen reset \
+	exist-check check \
+	compile \
+	filesize-check scheck \
+	ddwrite \
+	run novnc ncat

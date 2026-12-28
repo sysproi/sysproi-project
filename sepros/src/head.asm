@@ -1,3 +1,5 @@
+; src/head.asm
+
 ; Code
 
 bits 16
@@ -124,14 +126,94 @@ _start:
 MKDBG cftest, serialOutput
 
 openA20:
-	in al, 0x92
-	or al, 2
-	out 0x92, al
+	call .mebibyteNonLoopbackTest
+	jnc .ok
 
-	nop
-	nop
+	; INT 0x15
+	mov ax, 0x2403
+	int 0x15
+	jc .kbc
+
+	test ah, ah
+	jnz .kbc
+
+	mov ax, 0x2402
+	int 0x15
+	jc .kbc
+	test ah, ah
+	jnz .kbc
+	test al, al
+	jnz .ok
+
+	mov ax, 0x2401
+	int 0x15
+	jc .kbc
+	test ah, ah
+	jnz .kbc
+	
+	call .mebibyteNonLoopbackTest
+	jnc .ok
+
+	; kbc
+	.kbc:
+		cli
+
+		call .kbc__wait
+		mov al, 0xad
+		out 0x64, al
+
+		call .kbc__wait
+		mov al, 0xd0
+		out 0x64, al
+
+		call .kbc__wait2
+		in al, 0x60
+		push ax
+
+		call .kbc__wait
+		mov al, 0xd1
+		out 0x64, al
+
+		call .kbc__wait
+		pop ax
+		or al, 2
+		out 0x60, al
+
+		call .kbc__wait
+		mov al, 0xae
+		out 0x64, al
+
+		call .kbc__wait
+		sti
+
+		call .mebibyteNonLoopbackTest
+		jnc .ok
+		jmp .fastA20Gate
+
+		.kbc__wait:
+			in al, 0x64
+			test al, 2
+			jnz .kbc__wait
+			ret
+
+		.kbc__wait2:
+			in al, 0x64
+			test al, 1
+			jz .kbc__wait2
+			ret
+
+	.fastA20Gate:
+		in al, 0x92
+		or al, 2
+		out 0x92, al
+
+	call .mebibyteNonLoopbackTest
+	jc .error
 
 	.mebibyteNonLoopbackTest:
+		nop
+		nop
+		
 		mov byte [0x500], 0xea
 		mov byte [fs:0x510], 0xae
 		cmp byte [0x500], 0xae
@@ -144,6 +226,14 @@ openA20:
 	.success:
 		clc
 		ret
+
+.error:
+	stc
+	ret
+
+.ok:
+	clc
+	ret
 
 goProtected:
 	cli
