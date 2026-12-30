@@ -264,6 +264,9 @@ pstart:
 	call checkCpuid
 	call prot.cftest
 
+	call checkCpuidExtensions
+	call prot.cftest
+
 	cli
 	hlt
 	jmp $
@@ -283,6 +286,19 @@ checkCpuid:
 	xor eax, ecx
 	jnz .supported
 	
+	.unsupported:
+		stc
+		ret
+	.supported:
+		clc
+		ret
+
+checkCpuidExtensions:
+	mov eax, 0x80000000
+	cpuid
+	cmp eax, 0x80000001
+	jnb .supported
+
 	.unsupported:
 		stc
 		ret
