@@ -294,6 +294,13 @@ pstart:
 	call createPagetable
 	call prot.cftest
 
+	.enablePae:
+		mov eax, cr4
+		or eax, (1 << 5)
+		mov cr4, eax
+		clc
+	call prot.cftest
+
 	cli
 	hlt
 	jmp $
