@@ -10,8 +10,9 @@ DIR_OUT ?= out
 DIR_BIN ?= bin
 DIR_ELF ?= elf
 DIR_DSK ?= dsk
+DIR_LOG ?= log
 DIR_NOVNC ?= $(HOME)/.config/novnc
-DIRS_AUTOGEN ?= $(DIR_OUT) $(DIR_BIN) $(DIR_ELF) $(DIR_DSK)
+DIRS_AUTOGEN ?= $(DIR_OUT) $(DIR_BIN) $(DIR_ELF) $(DIR_DSK) $(DIR_LOG)
 
 FBOOT ?= boot
 FHEAD ?= head
@@ -101,7 +102,7 @@ run: ddwrite
 		-display vnc=:1 \
 		-serial tcp::4444,server,nowait \
 		-monitor stdio \
-		-D log/qemu.log \
+		-D $(DIR_LOG)/qemu.log \
 		-d in_asm
 
 novnc:

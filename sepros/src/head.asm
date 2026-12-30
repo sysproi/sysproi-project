@@ -261,9 +261,34 @@ pstart:
 	clc
 	call prot.cftest
 
+	call checkCpuid
+	call prot.cftest
+
 	cli
 	hlt
 	jmp $
+
+checkCpuid:
+	pushfd
+	pop eax
+
+	mov ecx, eax
+	xor eax, (1 << 21)
+
+	push eax
+	popfd
+	pushfd
+	pop eax
+
+	xor eax, ecx
+	jnz .supported
+	
+	.unsupported:
+		stc
+		ret
+	.supported:
+		clc
+		ret
 
 ; Data
 gdt:
