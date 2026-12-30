@@ -84,7 +84,7 @@ compile: reset check
 
 filesize-check:
 	$(call FCHECK,$(DIR_BIN)/$(FBOOT).bin,512)
-	$(call FCHECK,$(DIR_BIN)/$(FHEAD).bin,512)
+	$(call FCHECK,$(DIR_BIN)/$(FHEAD).bin,1024)
 
 scheck: compile filesize-check
 
@@ -92,7 +92,7 @@ scheck: compile filesize-check
 ddwrite: scheck
 	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2880
 	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1 seek=0
-	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=1 seek=1
+	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=2 seek=1
 
 
 run: ddwrite

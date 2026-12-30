@@ -4,6 +4,20 @@
 
 bits 16
 
+PML4T_ADDR equ 0x1000
+PDPT_ADDR  equ 0x2000
+PDT_ADDR   equ 0x3000
+PT_ADDR    equ 0x4000
+
+SIZEOF_PAGETAB equ 4096
+SIZEOF_PTENTRY equ 8
+SIZEOF_PAGE    equ 0x1000
+
+ENTRIES_RERPT equ 512
+PT_ADDR_MASK equ 0xffffffffff000
+PT_PRESENT equ 1
+PT_READABLE equ 2
+
 _start:
 	xor ax, ax
 	mov ds, ax
@@ -270,6 +284,16 @@ pstart:
 	call checkCpuidLongMode
 	call prot.cftest
 
+	.disablePaging32:
+		mov eax, cr0
+		and eax, ~(1 << 31)
+		mov cr0, eax
+		clc
+	call prot.cftest
+
+	call createPagetable
+	call prot.cftest
+
 	cli
 	hlt
 	jmp $
@@ -303,6 +327,33 @@ checkCpuidLongMode:
 	test edx, (1 << 29)
 	jnz stateset.ok
 	jmp stateset.fail
+
+createPagetable:
+	mov edi, PML4T_ADDR
+	xor eax, eax
+	mov ecx, SIZEOF_PAGETAB
+	rep stosd
+
+	mov edi, PML4T_ADDR
+	mov dword [edi], PDPT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
+	
+	mov edi, PDPT_ADDR
+	mov dword [edi], PDT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
+
+	mov edi, PDT_ADDR
+	mov dword [edi], PT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
+
+	mov edi, PT_ADDR
+	mov ebx, PT_PRESENT | PT_READABLE
+	mov ecx, ENTRIES_RERPT
+
+	.setEntry:
+		mov dword [edi], ebx
+		add ebx, SIZEOF_PAGE
+		add edi, SIZEOF_PTENTRY
+		loop .setEntry
+
+	jmp stateset.ok
 
 stateset:
 	.ok:

@@ -9,7 +9,7 @@ bits 16
 ; ????_B -w- Base
 ; ????_D -b- Device
 ; Device not found => default
-HEAD_C equ 1
+HEAD_C equ 2
 HEAD_S equ 2
 HEAD_E equ 0
 HEAD_B equ 0x7e00
