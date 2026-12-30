@@ -267,6 +267,9 @@ pstart:
 	call checkCpuidExtensions
 	call prot.cftest
 
+	call checkCpuidLongMode
+	call prot.cftest
+
 	cli
 	hlt
 	jmp $
@@ -284,26 +287,29 @@ checkCpuid:
 	pop eax
 
 	xor eax, ecx
-	jnz .supported
-	
-	.unsupported:
-		stc
-		ret
-	.supported:
-		clc
-		ret
+	jnz stateset.ok
+	jmp stateset.fail
 
 checkCpuidExtensions:
 	mov eax, 0x80000000
 	cpuid
 	cmp eax, 0x80000001
-	jnb .supported
+	jnb stateset.ok
+	jmp stateset.fail
 
-	.unsupported:
-		stc
-		ret
-	.supported:
+checkCpuidLongMode:
+	mov eax, 0x80000001
+	cpuid
+	test edx, (1 << 29)
+	jnz stateset.ok
+	jmp stateset.fail
+
+stateset:
+	.ok:
 		clc
+		ret
+	.fail:
+		stc
 		ret
 
 ; Data
