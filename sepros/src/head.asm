@@ -99,7 +99,7 @@ _start:
 	;call serialOutput
 
 	call openA20
-	call cftest
+	call real.cftest ;cftest:1
 
 	jmp goProtected
 
@@ -136,8 +136,6 @@ _start:
 	out dx, al
 	ret
 %endmacro
-
-MKDBG cftest, serialOutput
 
 openA20:
 	call .mebibyteNonLoopbackTest
@@ -273,38 +271,69 @@ bits 32
 
 pstart:
 	clc
-	call prot.cftest
+	call prot.cftest ;cftest:2
 
+	cli
+	mov al, 0xff
+	out 0x21, al
+	out 0xa1, al
+	
 	call checkCpuid
-	call prot.cftest
+	call prot.cftest ;cftest:3
 
 	call checkCpuidExtensions
-	call prot.cftest
+	call prot.cftest ;cftest:4
 
 	call checkCpuidLongMode
-	call prot.cftest
+	call prot.cftest ;cftest:5
 
 	.disablePaging32:
 		mov eax, cr0
 		and eax, ~(1 << 31)
 		mov cr0, eax
 		clc
-	call prot.cftest
+	call prot.cftest ;cftest:6
 
 	call createPagetable
-	call prot.cftest
+	call prot.cftest ;cftest:7
 
-	.enablePae:
+	.enableFlags:
+		mov eax, PML4T_ADDR
+		mov cr3, eax
+		
+		; PAE
 		mov eax, cr4
 		or eax, (1 << 5)
 		mov cr4, eax
+
+		; LME
+		mov ecx, 0xc0000080
+		rdmsr
+		or eax, (1 << 8)
+		wrmsr
+
+		; PG
+		mov eax, cr0
+		or eax, (1 << 31)
+		mov cr0, eax
+		
 		clc
-	call prot.cftest
+	call prot.cftest ;cftest:8
 
-	cli
-	hlt
-	jmp $
+	push 0x18
+	push .longmode
+	retf
 
+bits 64
+	.longmode:
+		mov ax, 0x20
+		mov ds, ax
+		mov es, ax
+		mov ss, ax
+		mov rsp, 0x7c00
+		jmp lstart
+
+bits 32
 checkCpuid:
 	pushfd
 	pop eax
@@ -370,18 +399,39 @@ stateset:
 		stc
 		ret
 
+bits 64
+lstart:
+	clc
+	call lm.serialOutput ;cftest:9
+
+	cli
+	hlt
+	jmp $
+
 ; Data
 gdt:
 	.null:
 		dq 0x0000000000000000
 	.protected:
 		dq 0x00CF9A000000FFFF ; ring0 code
-		dq 0x00CF92000000FFFF ; ring0 code
+		dq 0x00CF92000000FFFF ; ring0 data
+	.longmode:
+		dq 0x00AF9A000000FFFF ; ring0 code
+		dq 0x00AF92000000FFFF ; ring0 data
 	.end:
 	
 	.ptr:
 		dw .end - .null - 1
 		dd .null
 
+bits 16
+real:
+	MKDBG .cftest, .serialOutput
+
+bits 32
 prot:
+	MKDBG .cftest, .serialOutput
+
+bits 64
+lm:
 	MKDBG .cftest, .serialOutput

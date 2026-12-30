@@ -103,7 +103,7 @@ run: ddwrite
 		-serial tcp::4444,server,nowait \
 		-monitor stdio \
 		-D $(DIR_LOG)/qemu.log \
-		-d in_asm
+		-d int,cpu_reset,guest_errors
 
 novnc:
 	websockify --web=$(DIR_NOVNC) 6080 \
