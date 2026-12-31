@@ -7,16 +7,16 @@ bits 16
 PML4T_ADDR equ 0x1000
 PDPT_ADDR  equ 0x2000
 PDT_ADDR   equ 0x3000
-PT_ADDR    equ 0x4000
 
-SIZEOF_PAGETAB equ 4096
-SIZEOF_PTENTRY equ 8
+SIZEOF_PAGETAB equ 307
 SIZEOF_PAGE    equ 0x1000
 
-ENTRIES_RERPT equ 512
+PDT_HUGE_ADDR_MASK equ 0
 PT_ADDR_MASK equ 0xffffffffff000
+
 PT_PRESENT equ 1
 PT_READABLE equ 2
+PT_PS equ (1 << 7)
 
 _start:
 	xor ax, ax
@@ -377,17 +377,7 @@ createPagetable:
 	mov dword [edi], PDT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
 
 	mov edi, PDT_ADDR
-	mov dword [edi], PT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
-
-	mov edi, PT_ADDR
-	mov ebx, PT_PRESENT | PT_READABLE
-	mov ecx, ENTRIES_RERPT
-
-	.setEntry:
-		mov dword [edi], ebx
-		add ebx, SIZEOF_PAGE
-		add edi, SIZEOF_PTENTRY
-		loop .setEntry
+	mov dword [edi], PDT_HUGE_ADDR_MASK | PT_PRESENT | PT_READABLE | PT_PS
 
 	jmp stateset.ok
 
