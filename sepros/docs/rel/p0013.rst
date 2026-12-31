@@ -1,0 +1,17 @@
+Sepros p0001 Release Document
+=============================
+
+This version is the **13rd** version of Sepros.
+
+Basic Information
+-----------------
+
+- **Numeric Identifier** -- 1
+- **Version Type** -- Pre-release
+- **Version Hash** -- 095a3aa
+- **Version Name** -- v0.3
+
+Changes
+-------
+
+We have entered long mode (aka. IA-32e mode) in this version.
