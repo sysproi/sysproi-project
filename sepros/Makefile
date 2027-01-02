@@ -1,5 +1,9 @@
 # Makefile
 
+# DBOOT => hda
+# DKRNL => hdb
+# DUSER => hdc
+
 FCONF ?= config.toml
 
 CTOOL_SERIAL_DEBUG := $(shell tomlq '.tool.serial.debug' $(FCONF))
@@ -19,7 +23,11 @@ FBOOT ?= boot
 FHEAD ?= head
 FUSER ?= user
 DBOOT ?= sepros-boot
+DKRNL ?= sepros-kernel
+DUSER ?= sepros-user
 DISK_BOOT ?= $(DIR_DSK)/$(DBOOT).img
+DISK_KRNL ?= $(DIR_DSK)/$(DKRNL).img
+DISK_USER ?= $(DIR_DSK)/$(DUSER).img
 
 AS = nasm
 SYS_ASFLAGS = -w+all
@@ -97,15 +105,19 @@ scheck: filesize-check
 
 
 ddwrite: scheck
-	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2880
-	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1 seek=0
-	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=3 seek=1
-	dd if=$(DIR_BIN)/$(FUSER).bin of=$(DISK_BOOT) bs=512 count=1 seek=4
+	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2048
+	dd if=/dev/zero of=$(DISK_KRNL) bs=512 count=2048
+	dd if=/dev/zero of=$(DISK_USER) bs=512 count=2048
+	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 seek=0
+	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_KRNL) bs=512 seek=0
+	dd if=$(DIR_BIN)/$(FUSER).bin of=$(DISK_USER) bs=512 seek=0
 
 
 run: ddwrite
 	qemu-system-x86_64 -S \
-		-drive file=$(DISK_BOOT),format=raw,if=ide \
+		-drive file=$(DISK_BOOT),format=raw,if=ide,index=0 \
+		-drive file=$(DISK_KRNL),format=raw,if=ide,index=1 \
+		-drive file=$(DISK_USER),format=raw,if=ide,index=2 \
 		-m 256M \
 		-display vnc=:1 \
 		-serial tcp::4444,server,nowait \

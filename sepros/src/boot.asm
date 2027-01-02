@@ -11,14 +11,16 @@ bits 16
 ; Device not found => default
 
 HEAD_C equ 3
-HEAD_S equ 2
+HEAD_S equ 1
 HEAD_E equ 0
 HEAD_B equ 0x7e00
+HEAD_D equ 0x81
 
 USER_C equ 1
-USER_S equ 5
+USER_S equ 1
 USER_E equ 0
 USER_B equ 0x8400
+USER_D equ 0x82
 
 _start:
 	.initializeSegmentRegister:
@@ -51,6 +53,8 @@ _start:
 		mov es, ax
 		xchg si, ax
 
+		mov dl, HEAD_D
+
 		int 0x13
 		jc .error
 
@@ -64,6 +68,8 @@ _start:
 		xchg si, ax
 		mov es, ax
 		xchg si, ax
+
+		mov dl, USER_D
 
 		int 0x13
 		jc .error
