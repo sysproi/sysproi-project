@@ -2,13 +2,15 @@
 
 ; Code
 
+%include "mkdbg.asm"
+
 bits 16
 
 PML4T_ADDR equ 0x1000
 PDPT_ADDR  equ 0x2000
 PDT_ADDR   equ 0x3000
 
-SIZEOF_PAGETAB equ 307
+SIZEOF_PAGETAB equ 4096*3 / 4
 SIZEOF_PAGE    equ 0x1000
 
 PDT_HUGE_ADDR_MASK equ 0
@@ -17,7 +19,9 @@ PT_ADDR_MASK equ 0xffffffffff000
 PT_PRESENT equ 1
 PT_READABLE equ 2
 PT_PS equ (1 << 7)
+PT_US equ (1 << 2)
 
+section .text
 _start:
 	xor ax, ax
 	mov ds, ax
@@ -107,35 +111,6 @@ _start:
 	cli
 	hlt
 	jmp $
-
-%macro MKDBG 2
-%1:
-	mov dx, CTOOL_SERIAL_DEBUG
-	jc %%.cftest__fail
-
-	%%.cftest__success:
-		mov bl, '.'
-		call %2
-		ret
-
-	%%.cftest__fail:
-		mov bl, 'F'
-		call %2
-		cli
-		hlt
-		jmp $
-
-%2:
-	%%.waitTransmitEmpty:
-		add dx, 5
-		in al, dx
-		and al, 0x20
-		jz %%.waitTransmitEmpty
-	sub dx, 5
-	mov al, bl
-	out dx, al
-	ret
-%endmacro
 
 openA20:
 	call .mebibyteNonLoopbackTest
@@ -229,15 +204,7 @@ openA20:
 		mov byte [0x500], 0xea
 		mov byte [fs:0x510], 0xae
 		cmp byte [0x500], 0xae
-		jnz .success
-		
-		.failure:
-			stc ; Fail
-			ret
-
-	.success:
-		clc
-		ret
+		jnz .ok
 
 .error:
 	stc
@@ -371,13 +338,23 @@ createPagetable:
 	rep stosd
 
 	mov edi, PML4T_ADDR
-	mov dword [edi], PDPT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
+	mov dword [edi], PDPT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE | PT_US
 	
 	mov edi, PDPT_ADDR
-	mov dword [edi], PDT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE
+	mov dword [edi], PDT_ADDR & PT_ADDR_MASK | PT_PRESENT | PT_READABLE | PT_US
 
 	mov edi, PDT_ADDR
-	mov dword [edi], PDT_HUGE_ADDR_MASK | PT_PRESENT | PT_READABLE | PT_PS
+	mov ecx, PDT_HUGE_ADDR_MASK
+	mov edx, ecx
+	or edx, PT_PRESENT | PT_READABLE | PT_PS | PT_US
+	mov dword [edi], edx
+	add ecx, 0x200000
+	mov edx, ecx
+	or edx, PT_PRESENT | PT_READABLE | PT_PS | PT_US
+	mov dword [edi + 8], edx
+
+	invlpg [0x000000]
+	invlpg [0x200000]
 
 	jmp stateset.ok
 
@@ -392,27 +369,118 @@ stateset:
 bits 64
 lstart:
 	clc
-	call lm.serialOutput ;cftest:9
+	call lm.cftest ;cftest:9
 
-	cli
-	hlt
-	jmp $
+	mov rax, rsp
+	mov dword [rel tss.rsp0_lo], eax
+	mov dword [rel tss.ist1_lo], eax
+	shr rax, 32
+	mov dword [rel tss.rsp0_hi], eax
+	mov dword [rel tss.ist1_hi], eax
+	mov word [rel tss.iopb], tss.end - tss
+	clc
+	call lm.cftest ;cftest:10
+
+	lea rdi, [rel gdt.tss]
+	mov eax, (tss.end - tss - 1) & 0xffff
+	mov [rdi], ax
+	lea rax, [rel tss]
+	mov [rdi + 2], ax
+	shr rax, 16
+	mov [rdi + 4], al
+	mov byte [rdi + 5], 0x89
+	mov byte [rdi + 6], 0x00
+	mov byte [rdi + 7], 0x00
+	shr rax, 8
+	mov [rdi + 8], eax
+	mov dword [rdi + 12], 0
+	clc
+	call lm.cftest ;cftest:11
+
+	lgdt [rel gdt.ptr64]
+
+	mov ax, 0x38
+	ltr ax
+	clc
+	call lm.cftest ;cftest:12
+
+	.toUserspace:
+		cli
+		mov ax, 0x33
+		mov ds, ax
+		mov es, ax
+		push 0x33
+		push 0x7c00
+		pushfq
+		and qword [rsp], ~(1 << 14)
+		or  qword [rsp],  (3 << 12)
+		push 0x2b
+		push 0x8400
+		iretq
 
 ; Data
+section .data
 gdt:
 	.null:
+		; 0x00
 		dq 0x0000000000000000
 	.protected:
+		; 0x08, 0x10
 		dq 0x00CF9A000000FFFF ; ring0 code
 		dq 0x00CF92000000FFFF ; ring0 data
 	.longmode:
+		; 0x18, 0x20
 		dq 0x00AF9A000000FFFF ; ring0 code
 		dq 0x00AF92000000FFFF ; ring0 data
+		; 0x28, 0x30
+		dq 0x00AFFA000000FFFF ; ring3 code
+		dq 0x00AFF2000000FFFF ; ring3 data
+	.tss: ; reserved
+		; 0x38, 0x40
+		dq 0x0000000000000000
+		dq 0x0000000000000000
 	.end:
 	
 	.ptr:
 		dw .end - .null - 1
 		dd .null
+	.ptr64:
+		dw .end - .null - 1
+		dq .null
+
+tss:
+	.reserved0: resd 1
+	
+	.rsp0_lo: resd 1
+	.rsp0_hi: resd 1
+	.rsp1_lo: resd 1
+	.rsp1_hi: resd 1
+	.rsp2_lo: resd 1
+	.rsp2_hi: resd 1
+
+	.reserved1: resd 2
+
+	.ist1_lo: resd 1
+	.ist1_hi: resd 1
+	.ist2_lo: resd 1
+	.ist2_hi: resd 1
+	.ist3_lo: resd 1
+	.ist3_hi: resd 1
+	.ist4_lo: resd 1
+	.ist4_hi: resd 1
+	.ist5_lo: resd 1
+	.ist5_hi: resd 1
+	.ist6_lo: resd 1
+	.ist6_hi: resd 1
+	.ist7_lo: resd 1
+	.ist7_hi: resd 1
+
+	.reserved2: resd 2
+	.iopb: resw 1
+
+	.pad: resw 1
+
+	.end:
 
 bits 16
 real:

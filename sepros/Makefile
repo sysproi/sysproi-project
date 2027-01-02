@@ -6,6 +6,7 @@ CTOOL_SERIAL_DEBUG := $(shell tomlq '.tool.serial.debug' $(FCONF))
 
 DIR_SRC ?= src
 DIR_LNK ?= lnk
+DIR_INC ?= include
 DIR_OUT ?= out
 DIR_BIN ?= bin
 DIR_ELF ?= elf
@@ -16,6 +17,7 @@ DIRS_AUTOGEN ?= $(DIR_OUT) $(DIR_BIN) $(DIR_ELF) $(DIR_DSK) $(DIR_LOG)
 
 FBOOT ?= boot
 FHEAD ?= head
+FUSER ?= user
 DBOOT ?= sepros-boot
 DISK_BOOT ?= $(DIR_DSK)/$(DBOOT).img
 
@@ -23,7 +25,7 @@ AS = nasm
 SYS_ASFLAGS = -w+all
 USR_ASFLAGS ?=
 NOV_ASFLAGS = -f elf64 \
-	-DCTOOL_SERIAL_DEBUG=$(CTOOL_SERIAL_DEBUG)
+	-DCTOOL_SERIAL_DEBUG=$(CTOOL_SERIAL_DEBUG) -I $(DIR_INC)
 ASFLAGS = $(SYS_ASFLAGS) $(USR_ASFLAGS) $(NOV_ASFLAGS)
 
 LD = ld.lld
@@ -70,29 +72,35 @@ reset: mkgen
 exist-check:
 	$(call CHECK,$(DIR_SRC)/$(FBOOT).asm)
 	$(call CHECK,$(DIR_SRC)/$(FHEAD).asm)
+	$(call CHECK,$(DIR_SRC)/$(FUSER).asm)
+	$(call CHECK,$(DIR_INC)/mkdbg.asm)
 	
 	$(call CHECK,$(DIR_LNK)/$(FBOOT).ld)
 	$(call CHECK,$(DIR_LNK)/$(FHEAD).ld)
-
+	$(call CHECK,$(DIR_LNK)/$(FUSER).ld)
+	
 check: exist-check
 
 
 compile: reset check
 	$(call COMPILE,$(FBOOT))
 	$(call COMPILE,$(FHEAD))
+	$(call COMPILE,$(FUSER))
 
 
-filesize-check:
+filesize-check: compile
 	$(call FCHECK,$(DIR_BIN)/$(FBOOT).bin,512)
-	$(call FCHECK,$(DIR_BIN)/$(FHEAD).bin,1024)
+	$(call FCHECK,$(DIR_BIN)/$(FHEAD).bin,1536)
+	$(call FCHECK,$(DIR_BIN)/$(FUSER).bin,512)
 
-scheck: compile filesize-check
+scheck: filesize-check
 
 
 ddwrite: scheck
 	dd if=/dev/zero of=$(DISK_BOOT) bs=512 count=2880
 	dd if=$(DIR_BIN)/$(FBOOT).bin of=$(DISK_BOOT) bs=512 count=1 seek=0
-	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=2 seek=1
+	dd if=$(DIR_BIN)/$(FHEAD).bin of=$(DISK_BOOT) bs=512 count=3 seek=1
+	dd if=$(DIR_BIN)/$(FUSER).bin of=$(DISK_BOOT) bs=512 count=1 seek=4
 
 
 run: ddwrite

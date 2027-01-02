@@ -9,10 +9,16 @@ bits 16
 ; ????_B -w- Base
 ; ????_D -b- Device
 ; Device not found => default
-HEAD_C equ 2
+
+HEAD_C equ 3
 HEAD_S equ 2
 HEAD_E equ 0
 HEAD_B equ 0x7e00
+
+USER_C equ 1
+USER_S equ 5
+USER_E equ 0
+USER_B equ 0x8400
 
 _start:
 	.initializeSegmentRegister:
@@ -26,18 +32,35 @@ _start:
 	.saveBootDrive:
 		mov [bootDrive], dl
 
+	jmp .readHead
 	.previousRead:
 		mov ah, 2
 		xor ch, ch
 		xor dh, dh
 		mov dl, [bootDrive]
+		ret
 	
 	.readHead:
+		call .previousRead
 		mov al, HEAD_C
 		mov bx, HEAD_B
 		mov cl, HEAD_S
 
 		mov si, HEAD_E
+		xchg si, ax
+		mov es, ax
+		xchg si, ax
+
+		int 0x13
+		jc .error
+
+	.readUser:
+		call .previousRead
+		mov al, USER_C
+		mov bx, USER_B
+		mov cl, USER_S
+
+		mov si, USER_E
 		xchg si, ax
 		mov es, ax
 		xchg si, ax
